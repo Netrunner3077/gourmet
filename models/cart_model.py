@@ -85,3 +85,15 @@ class CartModel:
             return 0
         return sum(int(i.get("quantity", 1))
                     for i in cart.get("items", []))
+
+    def remove_product_everywhere(self, product_id: ObjectId):
+        return self.collection.update_many(
+            {"items.product_id": product_id},
+            {
+                "$pull": {"items": {"product_id": product_id}},
+                "$set": {"updated_at": utcnow()},
+            }
+        )
+
+    def delete_by_user(self, user_id: ObjectId):
+        return self.collection.delete_one({"user_id": user_id})

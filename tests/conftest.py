@@ -1,14 +1,16 @@
 import os
 
 os.environ.setdefault("MONGO_URI", "mongodb://localhost:27017/")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
 from config import Config
 Config.DB_NAME = "gourmet_test_db"
 
-from models.database import Database
+from models.database import Database, init_indexes
 from utils.session import Session
+from controllers.compare_controller import CompareController
 
 
 COLLECTIONS = [
@@ -21,6 +23,7 @@ COLLECTIONS = [
 def _setup_test_db():
     db = Database()
     db._client.drop_database("gourmet_test_db")
+    init_indexes()
     yield
     db._client.drop_database("gourmet_test_db")
 
@@ -31,7 +34,16 @@ def _clean_collections():
     for coll in COLLECTIONS:
         db.db[coll].delete_many({})
     Session.logout()
+    CompareController.clear()
     yield
+    CompareController.clear()
+
+
+@pytest.fixture(scope="session")
+def qapp():
+    from PyQt5.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    yield app
 
 
 @pytest.fixture
@@ -71,6 +83,12 @@ def favorite_model():
 
 
 @pytest.fixture
+def price_history_model():
+    from models.price_history_model import PriceHistoryModel
+    return PriceHistoryModel()
+
+
+@pytest.fixture
 def sample_category(category_model):
     cid = category_model.create("Тестовая категория")
     return cid
@@ -79,6 +97,17 @@ def sample_category(category_model):
 @pytest.fixture
 def sample_user(user_model):
     uid = user_model.create_user("tester", "pass1234")
+    user = user_model.get_by_id(uid)
+    Session.set_user(user)
+    return user
+
+
+@pytest.fixture
+def admin_user(user_model):
+    uid = user_model.create_user("admin", "pass1234")
+    user_model.collection.update_one(
+        {"_id": uid}, {"$set": {"is_admin": True}}
+    )
     user = user_model.get_by_id(uid)
     Session.set_user(user)
     return user

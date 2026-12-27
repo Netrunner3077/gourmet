@@ -78,5 +78,11 @@ class ProductModel:
     def delete(self, product_id: ObjectId):
         return self.collection.delete_one({"_id": product_id})
 
+    def clear_category(self, category_id: ObjectId):
+        return self.collection.update_many(
+            {"category_id": category_id},
+            {"$set": {"category_id": None}}
+        )
+
     def count(self):
         return self.collection.count_documents({})

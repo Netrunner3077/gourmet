@@ -64,6 +64,12 @@ def init_indexes():
     db = Database()
     db.users.create_index("login", unique=True)
     db.products.create_index([("name", "text"), ("brand", "text")])
+    db.products.create_index("category_id")
     db.reviews.create_index("product_id")
     db.reviews.create_index("user_id")
+    db.favorites.create_index(
+        [("user_id", 1), ("product_id", 1)], unique=True
+    )
+    db.carts.create_index("user_id", unique=True)
+    db.price_history.create_index([("product_id", 1), ("date", 1)])
     print("[DB] Индексы созданы.")

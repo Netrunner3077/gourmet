@@ -7,6 +7,14 @@ _qt_plugin_path = os.path.join(os.path.dirname(PyQt5.__file__), "Qt5", "plugins"
 os.environ["QT_PLUGIN_PATH"] = _qt_plugin_path
 os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = os.path.join(_qt_plugin_path, "platforms")
 
+
+def base_path(filename):
+    if getattr(sys, "frozen", False):
+        root = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    else:
+        root = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(root, filename)
+
 from PyQt5.QtGui import *
 from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QPushButton, QLineEdit, QLabel, QDialog, QTextEdit
 from PyQt5.QtGui import *
@@ -75,7 +83,7 @@ class Login_and_registration(QWidget):
             self.login_text.setText('Новый логин')
             self.login_text.setGeometry(100, 25 ,150, 30)
 
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         quer = "SELECT * FROM user"
         cursor.execute(quer)
@@ -208,7 +216,7 @@ class Main_Milk_Food_Window(QWidget):
         
         self.label1 = QLabel(self)
         self.label1.setGeometry(50, 50, 200, 200)
-        image_Milk = QPixmap("milk.jpg")
+        image_Milk = QPixmap(base_path("milk.jpg"))
         self.label1.setPixmap(image_Milk)
         self.label1.setCursor(Qt.PointingHandCursor)
         self.label1.setObjectName("milk")
@@ -216,7 +224,7 @@ class Main_Milk_Food_Window(QWidget):
 
         self.label2 = QLabel(self)
         self.label2.setGeometry(300, 50, 200, 200)
-        image_Cheese = QPixmap("cheese.jpg")
+        image_Cheese = QPixmap(base_path("cheese.jpg"))
         self.label2.setPixmap(image_Cheese)
         self.label2.setCursor(Qt.PointingHandCursor)
         self.label2.setObjectName("cheese")
@@ -224,7 +232,7 @@ class Main_Milk_Food_Window(QWidget):
 
         self.label3 = QLabel(self)
         self.label3.setGeometry(550, 50, 200, 200)
-        image_Cottage_cheese = QPixmap("cottage_cheese.jpg")
+        image_Cottage_cheese = QPixmap(base_path("cottage_cheese.jpg"))
         self.label3.setPixmap(image_Cottage_cheese)
         self.label3.setCursor(Qt.PointingHandCursor)
         self.label3.setObjectName("cottage_cheese")
@@ -319,7 +327,7 @@ class Milk_Window(QWidget):
     def send_reviews(self):
         self.send_review = self.sender().text()
         self.check_review = self.review.toPlainText()
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         quer = "SELECT milk_review FROM reviews"
         cursor.execute(quer)
@@ -341,7 +349,7 @@ class Milk_Window(QWidget):
         self.review_result.setText('')
 
     def conclusion(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT info FROM milk_food WHERE name=?", ('Молоко - Коровка из Кореновки - 2,5%',))
         info = cursor.fetchone()
@@ -355,7 +363,7 @@ class Milk_Window(QWidget):
             self.result.show()
 
     def all_reviews(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT milk_review FROM reviews")
         milk_review = cursor.fetchall()
@@ -413,7 +421,7 @@ class Cheese_Window(QWidget):
         self.review_result.setGeometry(10, 200, 500, 80)
 
     def all_reviews(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT cheese_review FROM reviews")
         milk_review = cursor.fetchall()
@@ -430,7 +438,7 @@ class Cheese_Window(QWidget):
     def send_reviews(self):
         self.send_review = self.sender().text()
         self.check_review = self.review.toPlainText()
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         quer = "SELECT cheese_review FROM reviews"
         cursor.execute(quer)
@@ -452,7 +460,7 @@ class Cheese_Window(QWidget):
         self.review_result.setText('')
 
     def conclusion(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT info FROM milk_food WHERE name='Сыр'")
         info = cursor.fetchone()
@@ -509,7 +517,7 @@ class Cottage_Cheese_Window(QWidget):
         self.review_result.setGeometry(10, 200, 500, 80)
 
     def all_reviews(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT cottage_cheese_review FROM reviews")
         milk_review = cursor.fetchall()
@@ -526,7 +534,7 @@ class Cottage_Cheese_Window(QWidget):
     def send_reviews(self):
         self.send_review = self.sender().text()
         self.check_review = self.review.toPlainText()
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         quer = "SELECT cottage_cheese_review FROM reviews"
         cursor.execute(quer)
@@ -548,7 +556,7 @@ class Cottage_Cheese_Window(QWidget):
         self.review_result.setText('')
 
     def conclusion(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT info FROM milk_food WHERE name='Творог'")
         info = cursor.fetchone()
@@ -574,7 +582,7 @@ class Main_Meet_Food_Window(QWidget):
         
         self.label4 = QLabel(self)
         self.label4.setGeometry(50, 50, 200, 200)
-        image_Sausage = QPixmap("sausage.jpg")
+        image_Sausage = QPixmap(base_path("sausage.jpg"))
         self.label4.setPixmap(image_Sausage)
         self.label4.setCursor(Qt.PointingHandCursor)
         self.label4.setObjectName("sausage")
@@ -582,7 +590,7 @@ class Main_Meet_Food_Window(QWidget):
 
         self.label5 = QLabel(self)
         self.label5.setGeometry(300, 50, 200, 200)
-        image_Schnitzel = QPixmap("schnitzel.jpg")
+        image_Schnitzel = QPixmap(base_path("schnitzel.jpg"))
         self.label5.setPixmap(image_Schnitzel)
         self.label5.setCursor(Qt.PointingHandCursor)
         self.label5.setObjectName("schnitzel")
@@ -590,7 +598,7 @@ class Main_Meet_Food_Window(QWidget):
 
         self.label6 = QLabel(self)
         self.label6.setGeometry(550, 50, 200, 200)
-        image_Chicken = QPixmap("chicken.jpg")
+        image_Chicken = QPixmap(base_path("chicken.jpg"))
         self.label6.setPixmap(image_Chicken)
         self.label6.setCursor(Qt.PointingHandCursor)
         self.label6.setObjectName("chicken")
@@ -683,7 +691,7 @@ class Sausage_Window(QWidget):
         self.review_result.setGeometry(10, 200, 500, 80)
 
     def all_reviews(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT sausage_review FROM reviews")
         milk_review = cursor.fetchall()
@@ -700,7 +708,7 @@ class Sausage_Window(QWidget):
     def send_reviews(self):
         self.send_review = self.sender().text()
         self.check_review = self.review.toPlainText()
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         quer = "SELECT sausage_review FROM reviews"
         cursor.execute(quer)
@@ -717,7 +725,7 @@ class Sausage_Window(QWidget):
         self.review_result.setText('')
 
     def conclusion(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT info FROM meet_food WHERE name='Колбаса докторская (варёная) - Тавр'")
         info = cursor.fetchone()
@@ -779,7 +787,7 @@ class Schnitzel_Window(QWidget):
         self.review_result.setGeometry(10, 200, 500, 80)
 
     def all_reviews(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT schnitzel_review FROM reviews")
         milk_review = cursor.fetchall()
@@ -796,7 +804,7 @@ class Schnitzel_Window(QWidget):
     def send_reviews(self):
         self.send_review = self.sender().text()
         self.check_review = self.review.toPlainText()
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         quer = "SELECT schnitzel_review FROM reviews"
         cursor.execute(quer)
@@ -813,7 +821,7 @@ class Schnitzel_Window(QWidget):
         self.review_result.setText('')
 
     def conclusion(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT info FROM meet_food WHERE name='Шницель из свинины - ДАльние ДАли'")
         info = cursor.fetchone()
@@ -875,7 +883,7 @@ class Chicken_Window(QWidget):
         self.review_result.setGeometry(10, 200, 500, 80)
 
     def all_reviews(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT chicken_review FROM reviews")
         milk_review = cursor.fetchall()
@@ -892,7 +900,7 @@ class Chicken_Window(QWidget):
     def send_reviews(self):
         self.send_review = self.sender().text()
         self.check_review = self.review.toPlainText()
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         quer = "SELECT chicken_review FROM reviews"
         cursor.execute(quer)
@@ -909,7 +917,7 @@ class Chicken_Window(QWidget):
         self.review_result.setText('')
 
     def conclusion(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT info FROM meet_food WHERE name='Курица - Цыплёнок-бройлер - Белая Птица'")
         info = cursor.fetchone()
@@ -940,7 +948,7 @@ class Main_Drinks_Window(QWidget):
         
         self.label7 = QLabel(self)
         self.label7.setGeometry(50, 50, 200, 200)
-        image_Good_kola = QPixmap("good_kola.jpg")
+        image_Good_kola = QPixmap(base_path("good_kola.jpg"))
         self.label7.setPixmap(image_Good_kola)
         self.label7.setCursor(Qt.PointingHandCursor)
         self.label7.setObjectName("good_kola")
@@ -948,7 +956,7 @@ class Main_Drinks_Window(QWidget):
 
         self.label8 = QLabel(self)
         self.label8.setGeometry(300, 50, 200, 200)
-        image_Bitter = QPixmap("bitter.jpg")
+        image_Bitter = QPixmap(base_path("bitter.jpg"))
         self.label8.setPixmap(image_Bitter)
         self.label8.setCursor(Qt.PointingHandCursor)
         self.label8.setObjectName("bitter")
@@ -956,7 +964,7 @@ class Main_Drinks_Window(QWidget):
 
         self.label9 = QLabel(self)
         self.label9.setGeometry(550, 50, 200, 200)
-        image_Kvas = QPixmap("kvas.jpg")
+        image_Kvas = QPixmap(base_path("kvas.jpg"))
         self.label9.setPixmap(image_Kvas)
         self.label9.setCursor(Qt.PointingHandCursor)
         self.label9.setObjectName("kvas")
@@ -1049,7 +1057,7 @@ class Good_kola_Window(QWidget):
         self.review_result.setGeometry(10, 200, 500, 80)
 
     def all_reviews(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT kola_review FROM reviews")
         milk_review = cursor.fetchall()
@@ -1066,7 +1074,7 @@ class Good_kola_Window(QWidget):
     def send_reviews(self):
         self.send_review = self.sender().text()
         self.check_review = self.review.toPlainText()
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         quer = "SELECT kola_review FROM reviews"
         cursor.execute(quer)
@@ -1083,7 +1091,7 @@ class Good_kola_Window(QWidget):
         self.review_result.setText('')
 
     def conclusion(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT info FROM drinks_food WHERE name='Добрый кола'")
         info = cursor.fetchone()
@@ -1145,7 +1153,7 @@ class Bitter_Window(QWidget):
         self.review_result.setGeometry(10, 200, 500, 80)
 
     def all_reviews(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT bitter_review FROM reviews")
         milk_review = cursor.fetchall()
@@ -1162,7 +1170,7 @@ class Bitter_Window(QWidget):
     def send_reviews(self):
         self.send_review = self.sender().text()
         self.check_review = self.review.toPlainText()
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         quer = "SELECT bitter_review FROM reviews"
         cursor.execute(quer)
@@ -1179,7 +1187,7 @@ class Bitter_Window(QWidget):
         self.review_result.setText('')
 
     def conclusion(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT info FROM drinks_food WHERE name='Bitter'")
         info = cursor.fetchone()
@@ -1241,7 +1249,7 @@ class Kvas_Window(QWidget):
         self.review_result.setGeometry(10, 200, 500, 80)
 
     def all_reviews(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT kvas_review FROM reviews")
         milk_review = cursor.fetchall()
@@ -1258,7 +1266,7 @@ class Kvas_Window(QWidget):
     def send_reviews(self):
         self.send_review = self.sender().text()
         self.check_review = self.review.toPlainText()
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         quer = "SELECT kvas_review FROM reviews"
         cursor.execute(quer)
@@ -1275,7 +1283,7 @@ class Kvas_Window(QWidget):
         self.review_result.setText('')
 
     def conclusion(self):
-        conn = sqlite3.connect('base.db')
+        conn = sqlite3.connect(base_path('base.db'))
         cursor = conn.cursor()
         cursor.execute("SELECT info FROM drinks_food WHERE name='Квас - Русский Дар'")
         info = cursor.fetchone()

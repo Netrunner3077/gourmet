@@ -3,19 +3,22 @@ import os
 import PyQt5
 
 _qt_plugin_path = os.path.join(os.path.dirname(PyQt5.__file__), "Qt5", "plugins")
-os.environ["QT_PLUGIN_PATH"] = _qt_plugin_path
-os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = os.path.join(_qt_plugin_path, "platforms")
+if os.path.isdir(_qt_plugin_path):
+    os.environ["QT_PLUGIN_PATH"] = _qt_plugin_path
+    os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = os.path.join(_qt_plugin_path, "platforms")
 
 from PyQt5.QtWidgets import QApplication
+from PyQt5.QtGui import QIcon
 from PyQt5.QtCore import Qt
 
+from config import PROJECT_ROOT, STYLES_DIR
 from models.database import Database, init_indexes
 from views.login_window import LoginWindow
 from views.register_window import RegisterWindow
 from views.main_window import MainWindow
 
-PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
-STYLE_PATH = os.path.join(PROJECT_ROOT, "resources", "styles", "style.qss")
+STYLE_PATH = os.path.join(STYLES_DIR, "style.qss")
+ICON_PATH = os.path.join(PROJECT_ROOT, "resources", "icon.ico")
 
 
 def load_stylesheet(app: QApplication) -> str:
@@ -64,6 +67,8 @@ def main():
 
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    if os.path.exists(ICON_PATH):
+        app.setWindowIcon(QIcon(ICON_PATH))
     load_stylesheet(app)
 
     try:

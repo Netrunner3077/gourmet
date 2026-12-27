@@ -15,13 +15,12 @@
 
 ## Запуск:
 
-    ```bash
-    pip install PyQt5
-    cd prototype
-    python gourmet.py
-    ```
+```bash
+pip install -r requirements.txt
+python gourmet.py
+```
 
-(Для работы требуется файл `base.db`, который лежит в этой же папке.)
+Для работы требуется файл `base.db`, который лежит в этой же папке.
 
 ## Запуск через Docker (Рекомендуемый способ)
 
@@ -38,7 +37,14 @@
    ```
 4. Окно приложения откроется на вашем рабочем столе. Для остановки нажмите `Ctrl+C` или выполните `docker compose down`.
 
-> **Примечание:** в исходной русской версии запуск описывался как `python gourmet.py` без перехода в папку `prototype`. Файл прототипа встречается под обоими именами — используйте команду, соответствующую фактическому расположению файла в репозитории.
+## Сборка `.exe`
+
+```bash
+pip install -r requirements.txt
+pyinstaller gourmet_prototype.spec --distpath builds
+```
+
+Готовая сборка: `builds/gourmet_prototype/gourmet_prototype.exe` (папочная сборка PyInstaller).
 
 ## Зачем он здесь?
 

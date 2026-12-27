@@ -1,10 +1,11 @@
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QScrollArea, QGridLayout, QMessageBox
+    QScrollArea, QGridLayout, QMessageBox, QStyle
 )
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import Qt, pyqtSignal, QSize
 
 from controllers.product_controller import ProductController
+from controllers.compare_controller import CompareController
 from views.product_card import ProductCard
 
 
@@ -32,9 +33,11 @@ class FavoritesWindow(QWidget):
         top_lay = QHBoxLayout(top)
         top_lay.setContentsMargins(24, 12, 24, 12)
 
-        btn_back = QPushButton("← Назад")
+        btn_back = QPushButton("Назад")
         btn_back.setObjectName("GhostButton")
         btn_back.setFixedHeight(38)
+        btn_back.setIcon(self.style().standardIcon(QStyle.SP_ArrowBack))
+        btn_back.setIconSize(QSize(16, 16))
         btn_back.clicked.connect(self.back_requested.emit)
 
         self.title = QLabel("Избранное")
@@ -100,7 +103,6 @@ class FavoritesWindow(QWidget):
             self._load()
 
     def _on_compare_toggled(self, product_id):
-        from controllers.compare_controller import CompareController
         ok, msg = CompareController.toggle(product_id)
         if not ok:
             QMessageBox.warning(self, "Сравнение", msg)

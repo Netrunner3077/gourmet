@@ -7,10 +7,10 @@ class PriceHistoryModel:
     def __init__(self):
         self.collection = Database().price_history
 
-    def add(self, product_id: ObjectId, price: float, store: str = ""):
+    def add(self, product_id: ObjectId, price: float, store: str = "", date=None):
         return self.collection.insert_one({
             "product_id": product_id,
-            "date": utcnow(),
+            "date": date or utcnow(),
             "price": float(price),
             "store": store,
         }).inserted_id
@@ -19,3 +19,6 @@ class PriceHistoryModel:
         return list(
             self.collection.find({"product_id": product_id}).sort("date", 1)
         )
+
+    def delete_by_product(self, product_id: ObjectId):
+        return self.collection.delete_many({"product_id": product_id})

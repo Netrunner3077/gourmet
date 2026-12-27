@@ -2,7 +2,7 @@ from PyQt5.QtWidgets import (
     QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QLineEdit, QWidget, QSizePolicy, QStyle
 )
-from PyQt5.QtCore import Qt, pyqtSignal, QSize
+from PyQt5.QtCore import pyqtSignal, QSize
 from PyQt5.QtGui import QFont
 
 from datetime import datetime
@@ -49,13 +49,16 @@ class ReviewWidget(QFrame):
         user = Session.get_user() or {}
         if (user.get("_id") == self.review.get("user_id")
                 or user.get("is_admin")):
-            btn_del = QPushButton()
-            btn_del.setObjectName("IconButton")
-            btn_del.setFixedSize(28, 28)
-            btn_del.setIcon(self.style().standardIcon(QStyle.SP_TrashIcon))
-            btn_del.setIconSize(QSize(14, 14))
-            btn_del.setToolTip("Удалить отзыв")
-            header.addWidget(btn_del)
+            self.btn_del = QPushButton()
+            self.btn_del.setObjectName("IconButton")
+            self.btn_del.setFixedSize(28, 28)
+            self.btn_del.setIcon(self.style().standardIcon(QStyle.SP_TrashIcon))
+            self.btn_del.setIconSize(QSize(14, 14))
+            self.btn_del.setToolTip("Удалить отзыв")
+            self.btn_del.clicked.connect(
+                lambda: self.delete_clicked.emit(self.review["_id"])
+            )
+            header.addWidget(self.btn_del)
 
         root.addLayout(header)
 

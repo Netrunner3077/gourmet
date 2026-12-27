@@ -1,4 +1,5 @@
 from bson import ObjectId
+from controllers.stats_helpers import sync_user_stats
 from models.review_model import ReviewModel
 from models.user_model import UserModel
 from utils.session import Session
@@ -61,9 +62,11 @@ class ReviewController:
             return False, "Сначала войдите в аккаунт."
         if review["user_id"] != user["_id"] and not user.get("is_admin"):
             return False, "Нет прав для удаления этого отзыва."
+        affected = {review.get("user_id")}
+        for comment in review.get("comments", []):
+            affected.add(comment.get("user_id"))
         self.reviews.delete(review_id)
-        if review["user_id"] == user["_id"]:
-            self.users.increment_stat(user["_id"], "reviews_count", -1)
+        sync_user_stats(self.users, self.reviews, affected)
         return True, "Отзыв удалён."
 
     def toggle_like(self, review_id: ObjectId) -> tuple[bool, str]:

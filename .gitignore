@@ -23,3 +23,21 @@ data/db/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Артефакты сборки PyInstaller
+build/
+builds/
+dist/
+*.exe
+*.spec
+!Gourmet.spec
+
+# Локальные данные и пользовательские аватары
+/base.db
+/resources/images/avatars/
+
+# Локальные рабочие документы ИИ-агента
+/AGENTS.md
+/docs/SPEC.md
+/docs/BRANCHES.md
+/docs/SESSION_NOTES.md

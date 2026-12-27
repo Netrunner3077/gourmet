@@ -33,11 +33,9 @@
 
 ## Скриншоты
 
-| Каталог | Страница товара |
-|---|---|
-| ![Каталог](docs/screenshots/main.png) | ![Страница товара](docs/screenshots/product.png) |
-
-![Окно входа](docs/screenshots/login.png)
+| Каталог | Страница товара | Окно входа |
+|---|---|---|
+| ![Каталог](docs/screenshots/main.png) | ![Страница товара](docs/screenshots/product.png) | ![Окно входа](docs/screenshots/login.png) |
 
 ## Технологический стек
 

@@ -13,6 +13,20 @@
 - Локальные отзывы по каждому товару (SQLite).
 - Нет разделения на слои MVC, нет тестов и анализа состава.
 
+## Скриншоты
+
+| Окно входа | Выбор категории | Молочные изделия |
+|---|---|---|
+| ![Окно входа](docs/screenshots/login_window.png) | ![Выбор категории](docs/screenshots/categories_window.png) | ![Молочные изделия](docs/screenshots/dairy_products_window.png) |
+
+| Карточка товара | Карточка товара — состав и отзывы |
+|---|---|
+| ![Карточка товара](docs/screenshots/product_window.png) | ![Карточка товара — состав и отзывы](docs/screenshots/product_window_details.png) |
+
+| База данных SQLite | Файлы проекта |
+|---|---|
+| ![База данных SQLite](docs/screenshots/database_browser.png) | ![Файлы проекта](docs/screenshots/project_files_explorer.png) |
+
 ## Запуск:
 
 ```bash

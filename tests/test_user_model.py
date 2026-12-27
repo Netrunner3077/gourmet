@@ -65,3 +65,17 @@ def test_delete_user(user_model):
     uid = user_model.create_user("todelete", "pass1234")
     user_model.delete(uid)
     assert user_model.get_by_id(uid) is None
+
+
+def test_update_login(user_model):
+    uid = user_model.create_user("oldlogin", "pass1234")
+    assert user_model.update_login(uid, "newlogin")
+    assert user_model.get_by_id(uid)["login"] == "newlogin"
+
+
+def test_set_stats(user_model):
+    uid = user_model.create_user("stat_user", "pass1234")
+    user_model.set_stats(uid, 3, 7)
+    stats = user_model.get_by_id(uid)["stats"]
+    assert stats["reviews_count"] == 3
+    assert stats["comments_count"] == 7

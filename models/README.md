@@ -7,7 +7,7 @@
 - `database.py` — Singleton-обертка для подключения к MongoDB (создает индексы при старте).
 - `user_model.py` — коллекция `users` (хеши, роли, аватары).
 - `product_model.py` — коллекция `products` (характеристики, рейтинги, изображения).
-- `category_model.py` — коллекция `categories` (названия категорий).
+- `category_model.py` — коллекция `categories` (названия и иерархия `parent_id`).
 - `review_model.py` — коллекция `reviews` (тексты, оценки, лайки, вложенные комментарии).
 - `cart_model.py` — коллекция `carts` (списки покупок пользователей).
 - `favorite_model.py` — коллекция `favorites` (связь пользователь-товар).

@@ -7,8 +7,6 @@ from PyQt5.QtGui import QIcon
 
 from utils.session import Session
 from utils.ui_helpers import add_shadow, make_divider
-from models.category_model import CategoryModel
-from models.product_model import ProductModel
 from controllers.product_controller import ProductController
 from controllers.cart_controller import CartController
 from controllers.compare_controller import CompareController
@@ -21,6 +19,7 @@ class NavButton(QPushButton):
         super().__init__(text, parent)
         self.setObjectName("NavButton")
         self.setCheckable(True)
+        self.setAutoExclusive(True)
         self.setFixedHeight(44)
         self.setCursor(Qt.PointingHandCursor)
         
@@ -40,8 +39,6 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.cat_model = CategoryModel()
-        self.prod_model = ProductModel()
         self.product_ctrl = ProductController()
         self.cart_ctrl = CartController()
         self.admin_ctrl = AdminController()
@@ -83,7 +80,7 @@ class MainWindow(QMainWindow):
         sb.addSpacing(20)
 
         self.nav_home = NavButton("Главная", QStyle.SP_DirHomeIcon)
-        self.nav_home.clicked.connect(self._load_products)
+        self.nav_home.clicked.connect(self._on_home_clicked)
         self.nav_home.setChecked(True)
 
         self.nav_fav = NavButton("Избранное", QStyle.SP_DialogApplyButton)
@@ -246,8 +243,11 @@ class MainWindow(QMainWindow):
 
         root.addWidget(content, 1)
 
+    def _on_home_clicked(self):
+        self._select_category(None)
+
     def _load_categories(self):
-        cats = list(self.cat_model.get_all())
+        cats = list(self.product_ctrl.list_categories())
         while self.categories_layout.count():
             item = self.categories_layout.takeAt(0)
             w = item.widget()
@@ -279,7 +279,7 @@ class MainWindow(QMainWindow):
                 w.deleteLater()
 
         search = self.search_input.text().strip() or None
-        products = self.prod_model.get_all(
+        products = self.product_ctrl.list_products(
             category_id=self.current_category_id,
             search=search
         )
@@ -423,14 +423,12 @@ class MainWindow(QMainWindow):
             self.product_window.close()
             self.product_window = None
         if self.profile_window:
+            self.profile_window._load_all()
             self.profile_window.show()
+        self._refresh_badges()
 
     def _refresh_badges(self):
-        user_id = Session.get_user_id()
-        if user_id:
-            favorites_count = len(self.product_ctrl.list_favorites())
-        else:
-            favorites_count = 0
+        favorites_count = self.product_ctrl.count_favorites()
         self.nav_fav.set_badge(favorites_count)
         self.nav_cart.set_badge(self.cart_ctrl.count())
         self.nav_cmp.set_badge(CompareController.count())
@@ -448,6 +446,8 @@ class MainWindow(QMainWindow):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if hasattr(self, "nav_home"):
+            self.nav_home.setChecked(True)
         if Session.is_authenticated() and not Session.refresh():
             QMessageBox.warning(self, "Сессия", "Ваш аккаунт был заблокирован или удалён.")
             QTimer.singleShot(0, self._on_logout)

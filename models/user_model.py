@@ -53,6 +53,22 @@ class UserModel:
         )
         return res.modified_count > 0
 
+    def update_login(self, user_id: ObjectId, new_login: str) -> bool:
+        res = self.collection.update_one(
+            {"_id": user_id},
+            {"$set": {"login": new_login}}
+        )
+        return res.modified_count > 0
+
+    def set_stats(self, user_id: ObjectId, reviews_count: int, comments_count: int):
+        self.collection.update_one(
+            {"_id": user_id},
+            {"$set": {
+                "stats.reviews_count": int(reviews_count),
+                "stats.comments_count": int(comments_count),
+            }}
+        )
+
     def update_password(self, user_id: ObjectId, new_hash: str):
         self.collection.update_one(
             {"_id": user_id},

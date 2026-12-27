@@ -1,6 +1,4 @@
-from bson import ObjectId
-from PyQt5.QtGui import QFont, QIcon
-from PyQt5.QtCore import Qt, pyqtSignal, QThread, QSize
+from PyQt5.QtCore import pyqtSignal, QThread, QSize
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QTabWidget, QTableWidget, QTableWidgetItem, QHeaderView,
@@ -97,10 +95,11 @@ class ProductDialog(QDialog):
 
 
 class CategoryDialog(QDialog):
-    def __init__(self, category=None, parent=None):
+    def __init__(self, categories=None, category=None, parent=None):
         super().__init__(parent)
         self.category = category
         self.result_name = None
+        self.result_parent_id = None
 
         self.setWindowTitle("Редактировать категорию" if category else "Новая категория")
         self.setMinimumWidth(320)
@@ -110,7 +109,18 @@ class CategoryDialog(QDialog):
         self.name = QLineEdit()
         if category:
             self.name.setText(category.get("name", ""))
+        self.parent_combo = QComboBox()
+        self.parent_combo.addItem("Без родителя", None)
+        for cat in categories or []:
+            if category and cat["_id"] == category["_id"]:
+                continue
+            self.parent_combo.addItem(cat["name"], cat["_id"])
+        if category:
+            idx = self.parent_combo.findData(category.get("parent_id"))
+            if idx >= 0:
+                self.parent_combo.setCurrentIndex(idx)
         form.addRow("Название:", self.name)
+        form.addRow("Родитель:", self.parent_combo)
         lay.addLayout(form)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -123,6 +133,7 @@ class CategoryDialog(QDialog):
             QMessageBox.warning(self, "Ошибка", "Введите название.")
             return
         self.result_name = self.name.text().strip()
+        self.result_parent_id = self.parent_combo.currentData()
         self.accept()
 
 
@@ -130,14 +141,19 @@ class SearchWorker(QThread):
     finished_ok = pyqtSignal(list)
     failed = pyqtSignal(str)
 
-    def __init__(self, query: str, ctrl: ImportController):
+    def __init__(self, query: str, ctrl: ImportController, by_barcode: bool = False):
         super().__init__()
         self.query = query
         self.ctrl = ctrl
+        self.by_barcode = by_barcode
 
     def run(self):
         try:
-            results = self.ctrl.search(self.query)
+            if self.by_barcode:
+                result = self.ctrl.get_by_barcode(self.query)
+                results = [result] if result else []
+            else:
+                results = self.ctrl.search(self.query)
             self.finished_ok.emit(results)
         except Exception as e:
             self.failed.emit(str(e))
@@ -156,24 +172,27 @@ class ImportWorker(QThread):
         self.download_images = download_images
 
     def run(self):
-        ok_count = 0
-        fail_count = 0
-        for remote in self.items:
-            self.progress.emit(f"Импорт: {remote.get('name', '?')}")
-            cat_id = self.ctrl.guess_category_id(remote)
-            if not cat_id:
-                fail_count += 1
-                continue
-            ok, _ = self.ctrl.import_product(
-                remote, cat_id,
-                price=self.default_price,
-                download_image=self.download_images,
-            )
-            if ok:
-                ok_count += 1
-            else:
-                fail_count += 1
-        self.finished_ok.emit(ok_count, fail_count)
+        try:
+            ok_count = 0
+            fail_count = 0
+            for remote in self.items:
+                self.progress.emit(f"Импорт: {remote.get('name', '?')}")
+                cat_id = self.ctrl.guess_category_id(remote)
+                if not cat_id:
+                    fail_count += 1
+                    continue
+                ok, _ = self.ctrl.import_product(
+                    remote, cat_id,
+                    price=self.default_price,
+                    download_image=self.download_images,
+                )
+                if ok:
+                    ok_count += 1
+                else:
+                    fail_count += 1
+            self.finished_ok.emit(ok_count, fail_count)
+        except Exception as e:
+            self.failed.emit(str(e))
 
 
 class AdminWindow(QWidget):
@@ -310,13 +329,16 @@ class AdminWindow(QWidget):
         lay.addLayout(bar)
 
         self.categories_table = QTableWidget()
-        self.categories_table.setColumnCount(2)
-        self.categories_table.setHorizontalHeaderLabels(["Название", "Товаров"])
+        self.categories_table.setColumnCount(3)
+        self.categories_table.setHorizontalHeaderLabels(["Название", "Родитель", "Товаров"])
         self.categories_table.horizontalHeader().setSectionResizeMode(
             0, QHeaderView.Stretch
         )
         self.categories_table.horizontalHeader().setSectionResizeMode(
             1, QHeaderView.ResizeToContents
+        )
+        self.categories_table.horizontalHeader().setSectionResizeMode(
+            2, QHeaderView.ResizeToContents
         )
         self.categories_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.categories_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -438,14 +460,17 @@ class AdminWindow(QWidget):
         counts = {}
         for p in products:
             counts[p.get("category_id")] = counts.get(p.get("category_id"), 0) + 1
+        names = {c["_id"]: c["name"] for c in cats}
 
         self.categories_table.setRowCount(len(cats))
         self._category_ids = []
         for row, c in enumerate(cats):
             self._category_ids.append(c["_id"])
             self.categories_table.setItem(row, 0, QTableWidgetItem(c["name"]))
+            parent_name = names.get(c.get("parent_id"), "—") if c.get("parent_id") else "—"
+            self.categories_table.setItem(row, 1, QTableWidgetItem(parent_name))
             self.categories_table.setItem(
-                row, 1, QTableWidgetItem(str(counts.get(c["_id"], 0)))
+                row, 2, QTableWidgetItem(str(counts.get(c["_id"], 0)))
             )
 
     def _load_users(self):
@@ -531,7 +556,7 @@ class AdminWindow(QWidget):
         if not pid:
             QMessageBox.information(self, "Товар", "Выберите товар.")
             return
-        product = self.ctrl.products.get_by_id(pid)
+        product = self.ctrl.get_product(pid)
         cats = self.ctrl.list_categories()
         dlg = ProductDialog(cats, product=product, parent=self)
         if dlg.exec_() == QDialog.Accepted:
@@ -556,9 +581,11 @@ class AdminWindow(QWidget):
             self._load_products()
 
     def _on_add_category(self):
-        dlg = CategoryDialog(parent=self)
+        dlg = CategoryDialog(self.ctrl.list_categories(), parent=self)
         if dlg.exec_() == QDialog.Accepted:
-            ok, msg = self.ctrl.create_category(dlg.result_name)
+            ok, msg = self.ctrl.create_category(
+                dlg.result_name, dlg.result_parent_id
+            )
             if ok:
                 self._load_categories()
             else:
@@ -569,10 +596,18 @@ class AdminWindow(QWidget):
         if not cid:
             QMessageBox.information(self, "Категория", "Выберите категорию.")
             return
-        cat = self.ctrl.categories.get_by_id(cid)
-        dlg = CategoryDialog(category=cat, parent=self)
+        cat = self.ctrl.get_category(cid)
+        all_cats = self.ctrl.list_categories()
+        descendant_ids = self.ctrl.get_descendant_category_ids(cid)
+        allowed = [
+            c for c in all_cats
+            if c["_id"] != cid and c["_id"] not in descendant_ids
+        ]
+        dlg = CategoryDialog(allowed, category=cat, parent=self)
         if dlg.exec_() == QDialog.Accepted:
-            ok, msg = self.ctrl.update_category(cid, dlg.result_name)
+            ok, msg = self.ctrl.update_category(
+                cid, dlg.result_name, dlg.result_parent_id
+            )
             if ok:
                 self._load_categories()
             else:
@@ -725,8 +760,10 @@ class AdminWindow(QWidget):
 
         options.addStretch()
 
-        self.btn_import = QPushButton("⬇  Импортировать выбранные")
+        self.btn_import = QPushButton("Импортировать выбранные")
         self.btn_import.setFixedHeight(38)
+        self.btn_import.setIcon(self.style().standardIcon(QStyle.SP_ArrowDown))
+        self.btn_import.setIconSize(QSize(16, 16))
         self.btn_import.setEnabled(False)
         self.btn_import.clicked.connect(self._on_import_selected)
         options.addWidget(self.btn_import)
@@ -758,20 +795,12 @@ class AdminWindow(QWidget):
         self.btn_barcode.setEnabled(False)
         self.btn_import.setEnabled(False)
 
-        if by_barcode:
-            try:
-                result = self.import_ctrl.get_by_barcode(query)
-            except Exception as e:
-                self.import_status.setText(f"Ошибка: {e}")
-                self.btn_search.setEnabled(True)
-                self.btn_barcode.setEnabled(True)
-                return
-            self._on_search_done([result] if result else [])
-        else:
-            self._search_worker = SearchWorker(query, self.import_ctrl)
-            self._search_worker.finished_ok.connect(self._on_search_done)
-            self._search_worker.failed.connect(self._on_search_error)
-            self._search_worker.start()
+        self._search_worker = SearchWorker(
+            query, self.import_ctrl, by_barcode=by_barcode
+        )
+        self._search_worker.finished_ok.connect(self._on_search_done)
+        self._search_worker.failed.connect(self._on_search_error)
+        self._search_worker.start()
 
     def _on_search_done(self, results):
         self.btn_search.setEnabled(True)

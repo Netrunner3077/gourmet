@@ -105,3 +105,65 @@ class ReviewModel:
 
     def delete(self, review_id: ObjectId):
         return self.collection.delete_one({"_id": review_id})
+
+    def delete_by_product(self, product_id: ObjectId):
+        return self.collection.delete_many({"product_id": product_id})
+
+    def delete_by_user(self, user_id: ObjectId):
+        return self.collection.delete_many({"user_id": user_id})
+
+    def remove_comments_by_user(self, user_id: ObjectId):
+        return self.collection.update_many(
+            {"comments.user_id": user_id},
+            {"$pull": {"comments": {"user_id": user_id}}}
+        )
+
+    def get_comments_by_user(self, user_id: ObjectId):
+        pipeline = [
+            {"$match": {"comments.user_id": user_id}},
+            {"$unwind": "$comments"},
+            {"$match": {"comments.user_id": user_id}},
+            {"$sort": {"comments.created_at": -1}},
+            {"$project": {
+                "_id": 0,
+                "review_id": "$_id",
+                "product_id": 1,
+                "comment": "$comments",
+            }},
+        ]
+        result = []
+        for doc in self.collection.aggregate(pipeline):
+            comment = doc.get("comment", {})
+            result.append({
+                "review_id": doc.get("review_id"),
+                "product_id": doc.get("product_id"),
+                "text": comment.get("text", ""),
+                "created_at": comment.get("created_at"),
+            })
+        return result
+
+    def count_reviews_by_users(self, user_ids: list[ObjectId]) -> dict:
+        if not user_ids:
+            return {}
+        pipeline = [
+            {"$match": {"user_id": {"$in": list(user_ids)}}},
+            {"$group": {"_id": "$user_id", "total": {"$sum": 1}}},
+        ]
+        return {
+            doc["_id"]: doc["total"]
+            for doc in self.collection.aggregate(pipeline)
+        }
+
+    def count_comments_by_users(self, user_ids: list[ObjectId]) -> dict:
+        if not user_ids:
+            return {}
+        pipeline = [
+            {"$match": {"comments.user_id": {"$in": list(user_ids)}}},
+            {"$unwind": "$comments"},
+            {"$match": {"comments.user_id": {"$in": list(user_ids)}}},
+            {"$group": {"_id": "$comments.user_id", "total": {"$sum": 1}}},
+        ]
+        return {
+            doc["_id"]: doc["total"]
+            for doc in self.collection.aggregate(pipeline)
+        }

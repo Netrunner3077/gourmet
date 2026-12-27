@@ -22,6 +22,15 @@ class ProductController:
     def list_products(self, category_id=None, search=None):
         return self.products.get_all(category_id=category_id, search=search)
 
+    def list_categories(self):
+        return self.categories.get_all()
+
+    def count_favorites(self) -> int:
+        user_id = Session.get_user_id()
+        if not user_id:
+            return 0
+        return self.favorites.count_by_user(user_id)
+
     def get_category_name(self, category_id: ObjectId) -> str:
         cat = self.categories.get_by_id(category_id)
         return cat["name"] if cat else "—"

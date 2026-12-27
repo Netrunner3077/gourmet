@@ -1,13 +1,11 @@
-import os
+from bson import ObjectId
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QScrollArea, QTextEdit, QFrame, QStyle, QSizePolicy, QMessageBox,
+    QScrollArea, QTextEdit, QFrame, QStyle, QMessageBox,
     QDialog, QDialogButtonBox, QDoubleSpinBox, QComboBox, QFormLayout
 )
-from PyQt5.QtCore import Qt, pyqtSignal, QSize
-from PyQt5.QtGui import QPixmap, QFont
-
-from bson import ObjectId
+from PyQt5.QtCore import Qt, pyqtSignal, QSize, QTimer
+from PyQt5.QtGui import QPixmap
 
 from controllers.product_controller import ProductController
 from controllers.review_controller import ReviewController
@@ -18,10 +16,52 @@ from views.widgets.star_rating import StarRatingDisplay, StarRatingInput
 from views.review_widget import ReviewWidget
 from views.price_chart import PriceChart
 
-from utils.session import Session
 from utils.composition_analyzer import analyze as analyze_composition
+from utils.image_utils import resolve_product_image
 
-from config import PRODUCTS_IMG_DIR
+
+class AddPriceDialog(QDialog):
+    STORES = [
+        "Пятёрочка", "Магнит", "Перекрёсток",
+        "Лента", "ВкусВилл", "Ашан",
+    ]
+
+    def __init__(self, current_price: float = 0.0, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Добавить цену")
+        self.setMinimumWidth(360)
+
+        lay = QVBoxLayout(self)
+        form = QFormLayout()
+        form.setSpacing(10)
+
+        self.price_spin = QDoubleSpinBox()
+        self.price_spin.setRange(0.01, 1000000)
+        self.price_spin.setDecimals(2)
+        self.price_spin.setSuffix(" ₽")
+        self.price_spin.setValue(max(0.01, float(current_price or 0.01)))
+
+        self.store_combo = QComboBox()
+        self.store_combo.setEditable(True)
+        self.store_combo.addItems(self.STORES)
+        self.store_combo.setCurrentIndex(0)
+
+        form.addRow("Цена:", self.price_spin)
+        form.addRow("Магазин:", self.store_combo)
+        lay.addLayout(form)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.Ok | QDialogButtonBox.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        lay.addWidget(buttons)
+
+    def price(self) -> float:
+        return float(self.price_spin.value())
+
+    def store(self) -> str:
+        return self.store_combo.currentText().strip()
 
 
 class ProductWindow(QWidget):
@@ -32,11 +72,12 @@ class ProductWindow(QWidget):
         self.product_id = product_id
         self.product_ctrl = ProductController()
         self.review_ctrl = ReviewController()
+        self.price_ctrl = PriceController()
 
         self.product = self.product_ctrl.get_product(product_id)
         if not self.product:
             QMessageBox.critical(self, "Ошибка", "Товар не найден.")
-            self.back_requested.emit()
+            QTimer.singleShot(0, self.back_requested.emit)
             return
 
         self._syncing_rating = False
@@ -119,9 +160,9 @@ class ProductWindow(QWidget):
         rating_row.addStretch()
         info.addLayout(rating_row)
 
-        price = QLabel(f"{self.product.get('current_price', 0):.2f} ₽")
-        price.setObjectName("ProductPriceLarge")
-        info.addWidget(price)
+        self.price_label = QLabel(f"{self.product.get('current_price', 0):.2f} ₽")
+        self.price_label.setObjectName("ProductPriceLarge")
+        info.addWidget(self.price_label)
 
         info.addSpacing(10)
 
@@ -195,6 +236,9 @@ class ProductWindow(QWidget):
 
         analysis = self._build_analysis_block()
         content_lay.addWidget(analysis)
+
+        price_block = self._build_price_block()
+        content_lay.addWidget(price_block)
 
         review_form = QFrame()
         review_form.setObjectName("Card")
@@ -309,29 +353,125 @@ class ProductWindow(QWidget):
         lay.addLayout(chips_row)
         return w
 
+    def _price_stat_card(self, title: str):
+        card = QFrame()
+        card.setObjectName("StatBox")
+        card.setMinimumWidth(140)
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(14, 10, 14, 10)
+        lay.setSpacing(2)
+        lbl = QLabel(title)
+        lbl.setStyleSheet("color:#64748B; font-size:11px;")
+        val = QLabel("—")
+        val.setStyleSheet("color:#047857; font-size:16px; font-weight:800;")
+        lay.addWidget(lbl)
+        lay.addWidget(val)
+        return card, val
+
+    def _build_price_block(self) -> QFrame:
+        block = QFrame()
+        block.setObjectName("Card")
+        lay = QVBoxLayout(block)
+        lay.setContentsMargins(20, 16, 20, 16)
+        lay.setSpacing(12)
+
+        header = QHBoxLayout()
+        title = QLabel("История цен")
+        title.setObjectName("SectionTitle")
+        self.btn_add_price = QPushButton("Добавить цену")
+        self.btn_add_price.setObjectName("GhostButton")
+        self.btn_add_price.setFixedHeight(34)
+        self.btn_add_price.setIcon(
+            self.style().standardIcon(QStyle.SP_FileDialogNewFolder)
+        )
+        self.btn_add_price.setIconSize(QSize(16, 16))
+        self.btn_add_price.clicked.connect(self._on_add_price)
+        header.addWidget(title)
+        header.addStretch()
+        header.addWidget(self.btn_add_price)
+        lay.addLayout(header)
+
+        stats_row = QHBoxLayout()
+        stats_row.setSpacing(10)
+        self.price_stat_values = {}
+        for key, label in (
+            ("min", "Минимум"),
+            ("max", "Максимум"),
+            ("avg", "Средняя"),
+            ("delta", "Динамика"),
+        ):
+            card, value_label = self._price_stat_card(label)
+            self.price_stat_values[key] = value_label
+            stats_row.addWidget(card)
+        stats_row.addStretch()
+        lay.addLayout(stats_row)
+
+        self.price_chart = PriceChart()
+        lay.addWidget(self.price_chart)
+        self._refresh_price_block()
+        return block
+
+    def _refresh_price_block(self):
+        stats = self.price_ctrl.get_stats(self.product_id)
+        history = self.price_ctrl.get_history(self.product_id)
+        if stats["count"]:
+            self.price_stat_values["min"].setText(f"{stats['min']:.2f} ₽")
+            self.price_stat_values["max"].setText(f"{stats['max']:.2f} ₽")
+            self.price_stat_values["avg"].setText(f"{stats['avg']:.2f} ₽")
+            delta = stats["delta_pct"]
+            delta_label = self.price_stat_values["delta"]
+            delta_label.setText(f"{delta:+.1f}%")
+            if delta > 0:
+                color = "#B91C1C"
+            elif delta < 0:
+                color = "#047857"
+            else:
+                color = "#64748B"
+            delta_label.setStyleSheet(
+                f"color:{color}; font-size:16px; font-weight:800;"
+            )
+        else:
+            for label in self.price_stat_values.values():
+                label.setText("—")
+        self.price_chart.set_history(history)
+
+    def _on_add_price(self):
+        dialog = AddPriceDialog(
+            self.product.get("current_price", 0.0), self
+        )
+        if dialog.exec_() != QDialog.Accepted:
+            return
+        ok, msg = self.price_ctrl.add_price_point(
+            self.product_id, dialog.price(), dialog.store()
+        )
+        if not ok:
+            QMessageBox.warning(self, "Ошибка", msg)
+            return
+        self.product = self.product_ctrl.get_product(self.product_id)
+        self.price_label.setText(
+            f"{self.product.get('current_price', 0):.2f} ₽"
+        )
+        self._refresh_price_block()
+        QMessageBox.information(self, "Цена", msg)
+
     def _load_pixmap(self) -> QPixmap | None:
         images = self.product.get("images", [])
         if not images:
             return None
-        filename = images[0]
-        candidates = [
-            filename,
-            os.path.join(PRODUCTS_IMG_DIR, filename),
-            os.path.join(PRODUCTS_IMG_DIR, os.path.basename(filename)),
-        ]
-        for path in candidates:
-            if os.path.exists(path):
-                pix = QPixmap(path)
-                if not pix.isNull():
-                    return pix.scaled(
-                        400, 340, Qt.KeepAspectRatio, Qt.SmoothTransformation
-                    )
-        return None
+        path = resolve_product_image(images[0])
+        if not path:
+            return None
+        pix = QPixmap(path)
+        if pix.isNull():
+            return None
+        return pix.scaled(
+            400, 340, Qt.KeepAspectRatio, Qt.SmoothTransformation
+        )
 
     def _fav_text(self) -> str:
         if self.product_ctrl.is_favorite(self.product_id):
-            return "⭐  В избранном"
-        return "☆  В избранное"
+            return "В избранном"
+        return "В избранное"
 
     def _on_toggle_favorite(self):
         ok, msg = self.product_ctrl.toggle_favorite(self.product_id)

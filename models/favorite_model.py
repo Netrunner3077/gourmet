@@ -45,3 +45,9 @@ class FavoriteModel:
         return self.collection.find_one(
             {"user_id": user_id, "product_id": product_id}
         ) is not None
+
+    def remove_by_product(self, product_id: ObjectId):
+        return self.collection.delete_many({"product_id": product_id})
+
+    def remove_by_user(self, user_id: ObjectId):
+        return self.collection.delete_many({"user_id": user_id})

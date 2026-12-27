@@ -7,7 +7,9 @@ from PyQt5.QtGui import (
 )
 from PyQt5.QtCore import Qt
 
-from config import AVATARS_DIR
+from config import (
+    AVATARS_DIR, PRODUCTS_IMG_DIR, BUNDLED_PRODUCTS_IMG_DIR
+)
 
 
 def make_circular_pixmap(source, size: int = 140) -> QPixmap | None:
@@ -57,7 +59,8 @@ def save_avatar(user_id, source_path: str) -> str | None:
         return None
 
     os.makedirs(AVATARS_DIR, exist_ok=True)
-    dest = os.path.join(AVATARS_DIR, f"{user_id}.png")
+    filename = f"{user_id}.png"
+    dest = os.path.join(AVATARS_DIR, filename)
 
     try:
         img = Image.open(source_path).convert("RGB")
@@ -68,10 +71,25 @@ def save_avatar(user_id, source_path: str) -> str | None:
         img = img.crop((left, top, left + side, top + side))
         img = img.resize((400, 400), Image.LANCZOS)
         img.save(dest, "PNG", optimize=True)
-        return dest
+        return filename
     except Exception as e:
         print(f"[AVATAR] Ошибка сохранения: {e}")
         return None
+
+
+def resolve_avatar_path(avatar_field: str | None) -> str | None:
+    if not avatar_field:
+        return None
+    base = os.path.basename(avatar_field)
+    candidates = []
+    if not os.path.isabs(avatar_field):
+        candidates.append(os.path.join(AVATARS_DIR, avatar_field))
+    candidates.append(avatar_field)
+    candidates.append(os.path.join(AVATARS_DIR, base))
+    for path in candidates:
+        if path and os.path.exists(path):
+            return path
+    return None
 
 
 def get_avatar_path(avatar_field: str | None,
@@ -80,8 +98,9 @@ def get_avatar_path(avatar_field: str | None,
         Возвращает круглый QPixmap аватара по сохранённому пути.
         Если путь пустой/битый — возвращает None (вызывающая сторона подставит placeholder).
     """
-    if avatar_field and os.path.exists(avatar_field):
-        pix = make_circular_pixmap(avatar_field, size)
+    path = resolve_avatar_path(avatar_field)
+    if path:
+        pix = make_circular_pixmap(path, size)
         if pix:
             return pix
     return None
@@ -106,3 +125,20 @@ def make_placeholder_avatar(letter: str, size: int = 140,
     painter.drawText(pix.rect(), Qt.AlignCenter, (letter or "?").upper())
     painter.end()
     return pix
+
+
+def resolve_product_image(filename: str | None) -> str | None:
+    if not filename:
+        return None
+    base = os.path.basename(filename)
+    candidates = [
+        filename,
+        os.path.join(PRODUCTS_IMG_DIR, filename),
+        os.path.join(PRODUCTS_IMG_DIR, base),
+        os.path.join(BUNDLED_PRODUCTS_IMG_DIR, filename),
+        os.path.join(BUNDLED_PRODUCTS_IMG_DIR, base),
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None

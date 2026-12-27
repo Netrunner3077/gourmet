@@ -1,12 +1,11 @@
-import os
-
 from PyQt5.QtWidgets import (
-    QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
+    QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QStyle
 )
 from PyQt5.QtGui import QPixmap
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import Qt, pyqtSignal, QSize
 
 from config import PRODUCTS_IMG_DIR
+from utils.image_utils import resolve_product_image
 from utils.ui_helpers import badge
 from utils.composition_analyzer import analyze as _analyze
 from controllers.product_controller import ProductController
@@ -57,7 +56,7 @@ class ProductCard(QFrame):
 
         _risk = _analyze(self.product.get("composition", ""))
         if _risk["risk_level"] == "high":
-            risk_badge = badge("⚠ высокий риск", "#B91C1C", "#FFFFFF")
+            risk_badge = badge("высокий риск", "#B91C1C", "#FFFFFF")
             risk_badge.setParent(img_wrap)
             risk_badge.move(8, 152)
             risk_badge.adjustSize()
@@ -115,6 +114,10 @@ class ProductCard(QFrame):
         self.btn_cmp.setFixedSize(30, 30)
         self.btn_cmp.setCursor(Qt.PointingHandCursor)
         self.btn_cmp.setToolTip("Добавить к сравнению")
+        self.btn_cmp.setIcon(
+            self.style().standardIcon(QStyle.SP_FileDialogDetailedView)
+        )
+        self.btn_cmp.setIconSize(QSize(16, 16))
         self.btn_cmp.clicked.connect(
             lambda: self.compare_toggled.emit(self.product["_id"])
         )
@@ -129,20 +132,15 @@ class ProductCard(QFrame):
         images = self.product.get("images", [])
         if not images:
             return None
-        filename = images[0]
-        candidates = [
-            filename,
-            os.path.join(self.images_dir, filename),
-            os.path.join(self.images_dir, os.path.basename(filename)),
-        ]
-        for path in candidates:
-            if os.path.exists(path):
-                pix = QPixmap(path)
-                if not pix.isNull():
-                    return pix.scaled(
-                        w, h, Qt.KeepAspectRatio, Qt.SmoothTransformation
-                    )
-        return None
+        path = resolve_product_image(images[0])
+        if not path:
+            return None
+        pix = QPixmap(path)
+        if pix.isNull():
+            return None
+        return pix.scaled(
+            w, h, Qt.KeepAspectRatio, Qt.SmoothTransformation
+        )
 
     def _shorten(self, text: str, limit: int) -> str:
         return text if len(text) <= limit else text[:limit - 1] + "…"

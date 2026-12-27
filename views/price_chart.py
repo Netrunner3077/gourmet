@@ -9,7 +9,6 @@ from matplotlib.figure import Figure
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox
 )
-from PyQt5.QtCore import Qt
 
 from utils.time_utils import utcnow
 
@@ -94,7 +93,7 @@ class PriceChart(QWidget):
             markeredgewidth=1.6,
             zorder=3,
         )
-        ax.fill_between(dates, prices, min(prices) * 0.98, сolor="#10B981", alpha=0.12, zorder=1,)
+        ax.fill_between(dates, prices, min(prices) * 0.98, color="#10B981", alpha=0.12, zorder=1)
 
         min_p = min(prices)
         max_p = max(prices)

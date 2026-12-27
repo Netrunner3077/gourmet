@@ -5,4 +5,12 @@ __pycache__/
 .vscode/
 .pytest_cache/
 build/
+builds/
 dist/
+*.spec
+*.exe
+.env
+.env.*
+base.db
+docs/
+AGENTS.md

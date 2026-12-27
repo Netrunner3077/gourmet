@@ -74,3 +74,15 @@ def test_toggle_like(sample_product, sample_user):
     ctrl.toggle_like(rid)
     r = ctrl.list_reviews(sample_product)[0]
     assert r["likes"] == 0
+
+
+def test_delete_review_updates_stats(sample_product, sample_user, user_model):
+    ctrl = ReviewController()
+    ctrl.add_review(sample_product, "Текст", 5)
+    rid = ctrl.list_reviews(sample_product)[0]["_id"]
+    user = user_model.get_by_id(sample_user["_id"])
+    assert user["stats"]["reviews_count"] == 1
+    ok, _ = ctrl.delete_review(rid)
+    assert ok
+    user = user_model.get_by_id(sample_user["_id"])
+    assert user["stats"]["reviews_count"] == 0

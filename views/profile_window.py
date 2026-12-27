@@ -1,11 +1,12 @@
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QScrollArea, QFrame, QFileDialog, QMessageBox, QLineEdit,
-    QGridLayout, QStyle
+    QGridLayout, QStyle, QInputDialog
 )
 from PyQt5.QtCore import Qt, pyqtSignal, QSize
-from PyQt5.QtGui import QFont, QIcon
+from PyQt5.QtGui import QFont
 
+from controllers.compare_controller import CompareController
 from controllers.profile_controller import ProfileController
 from controllers.product_controller import ProductController
 from controllers.review_controller import ReviewController
@@ -101,16 +102,26 @@ class ProfileWindow(QWidget):
         self.joined_label = QLabel("")
         self.joined_label.setObjectName("Hint")
 
-        info_col.addWidget(self.login_label)
+        login_row = QHBoxLayout()
+        login_row.setSpacing(10)
+        login_row.addWidget(self.login_label)
+        btn_change_login = QPushButton("Изменить логин")
+        btn_change_login.setObjectName("GhostButton")
+        btn_change_login.setFixedHeight(30)
+        btn_change_login.clicked.connect(self._on_change_login)
+        login_row.addWidget(btn_change_login)
+        login_row.addStretch()
+
+        info_col.addLayout(login_row)
         info_col.addWidget(self.joined_label)
         info_col.addStretch()
 
         stats_row = QHBoxLayout()
         stats_row.setSpacing(12)
 
-        self.stat_reviews = self._make_stat_box("", "Отзывы", "0")
-        self.stat_comments = self._make_stat_box("", "Комментарии", "0")
-        self.stat_favorites = self._make_stat_box("", "В избранном", "0")
+        self.stat_reviews = self._make_stat_box("Отзывы", "0")
+        self.stat_comments = self._make_stat_box("Комментарии", "0")
+        self.stat_favorites = self._make_stat_box("В избранном", "0")
 
         stats_row.addWidget(self.stat_reviews)
         stats_row.addWidget(self.stat_comments)
@@ -141,6 +152,14 @@ class ProfileWindow(QWidget):
         self.reviews_container = QVBoxLayout()
         self.reviews_container.setSpacing(10)
         self.content_lay.addLayout(self.reviews_container)
+
+        comments_title = QLabel("Мои комментарии")
+        comments_title.setObjectName("SectionTitle")
+        self.content_lay.addWidget(comments_title)
+
+        self.comments_container = QVBoxLayout()
+        self.comments_container.setSpacing(10)
+        self.content_lay.addLayout(self.comments_container)
 
         pwd_card = QFrame()
         pwd_card.setObjectName("Card")
@@ -188,7 +207,7 @@ class ProfileWindow(QWidget):
         root.addWidget(top)
         root.addWidget(scroll, 1)
 
-    def _make_stat_box(self, emoji: str, label_text: str, value: str) -> QFrame:
+    def _make_stat_box(self, label_text: str, value: str) -> QFrame:
         box = QFrame()
         box.setObjectName("StatBox")
         box.setFixedSize(150, 90)
@@ -197,7 +216,7 @@ class ProfileWindow(QWidget):
         lay.setContentsMargins(14, 12, 14, 12)
         lay.setSpacing(2)
 
-        top = QLabel(f"{emoji}  {label_text}")
+        top = QLabel(label_text)
         top.setObjectName("StatLabel")
         top.setStyleSheet("color:#64748B; font-size:11px;")
 
@@ -215,6 +234,7 @@ class ProfileWindow(QWidget):
         self._load_user_header()
         self._load_favorites()
         self._load_my_reviews()
+        self._load_my_comments()
         self._load_stats()
 
     def _load_user_header(self):
@@ -222,7 +242,7 @@ class ProfileWindow(QWidget):
         if not user:
             return
 
-        self.login_label.setText(f" {user['login']}")
+        self.login_label.setText(user["login"])
 
         joined = user.get("created_at")
         if joined:
@@ -254,7 +274,7 @@ class ProfileWindow(QWidget):
 
         favorites = self.profile_ctrl.get_favorites()
         if not favorites:
-            empty = QLabel("В избранном пока пусто. Добавьте товары ⭐")
+            empty = QLabel("В избранном пока пусто.")
             empty.setObjectName("Hint")
             empty.setStyleSheet("padding: 12px 0;")
             self.fav_grid.addWidget(empty, 0, 0, 1, 4)
@@ -265,8 +285,26 @@ class ProfileWindow(QWidget):
             card.clicked.connect(
                 lambda p: self.product_selected.emit(p["_id"])
             )
+            card.fav_toggled.connect(self._on_card_fav)
+            card.compare_toggled.connect(self._on_card_compare)
             row, col = divmod(i, 4)
             self.fav_grid.addWidget(card, row, col)
+
+    def _on_card_fav(self, product_id):
+        ok, _ = self.product_ctrl.toggle_favorite(product_id)
+        if ok:
+            self._load_favorites()
+            self._load_stats()
+
+    def _on_card_compare(self, product_id):
+        ok, msg = CompareController.toggle(product_id)
+        if not ok:
+            QMessageBox.warning(self, "Сравнение", msg)
+            return
+        for i in range(self.fav_grid.count()):
+            widget = self.fav_grid.itemAt(i).widget()
+            if isinstance(widget, ProductCard):
+                widget.refresh_compare()
 
     def _load_my_reviews(self):
         while self.reviews_container.count():
@@ -285,6 +323,73 @@ class ProfileWindow(QWidget):
 
         for r in reviews:
             self.reviews_container.addWidget(self._make_review_row(r))
+
+    def _load_my_comments(self):
+        while self.comments_container.count():
+            item = self.comments_container.takeAt(0)
+            w = item.widget()
+            if w:
+                w.deleteLater()
+
+        comments = self.profile_ctrl.get_my_comments()
+        if not comments:
+            empty = QLabel("Вы ещё не оставляли комментариев.")
+            empty.setObjectName("Hint")
+            empty.setStyleSheet("padding: 8px 0;")
+            self.comments_container.addWidget(empty)
+            return
+
+        for c in comments:
+            self.comments_container.addWidget(self._make_comment_row(c))
+
+    def _make_comment_row(self, comment: dict) -> QFrame:
+        row = QFrame()
+        row.setObjectName("ReviewCard")
+
+        lay = QVBoxLayout(row)
+        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setSpacing(6)
+
+        top = QHBoxLayout()
+        top.setSpacing(10)
+
+        product_name = QLabel(comment.get("product_name", "—"))
+        product_name.setFont(QFont("Segoe UI", 12, QFont.Bold))
+        product_name.setStyleSheet("color: #0F172A;")
+
+        date = QLabel("")
+        created = comment.get("created_at")
+        if created:
+            try:
+                date.setText(created.strftime("%d.%m.%Y %H:%M"))
+            except Exception:
+                pass
+        date.setObjectName("Hint")
+
+        top.addWidget(product_name)
+        top.addStretch()
+        top.addWidget(date)
+
+        text = QLabel(comment.get("text", ""))
+        text.setWordWrap(True)
+        text.setStyleSheet("color: #334155;")
+
+        actions = QHBoxLayout()
+        actions.setSpacing(6)
+        btn_open = QPushButton("Открыть товар")
+        btn_open.setObjectName("ReactButton")
+        btn_open.setFixedHeight(28)
+        pid = comment.get("product_id")
+        btn_open.clicked.connect(
+            lambda _, product_id=pid: self.product_selected.emit(product_id)
+        )
+        actions.addWidget(btn_open)
+        actions.addStretch()
+
+        lay.addLayout(top)
+        lay.addWidget(text)
+        lay.addLayout(actions)
+        return row
 
     def _make_review_row(self, review: dict) -> QFrame:
         row = QFrame()
@@ -349,6 +454,23 @@ class ProfileWindow(QWidget):
         lay.addWidget(text)
         lay.addLayout(actions)
         return row
+
+    def _on_change_login(self):
+        user = self.profile_ctrl.get_current_user()
+        if not user:
+            return
+        new_login, accepted = QInputDialog.getText(
+            self, "Смена логина", "Новый логин:",
+            QLineEdit.Normal, user.get("login", "")
+        )
+        if not accepted:
+            return
+        ok, msg = self.profile_ctrl.change_login(new_login)
+        if not ok:
+            QMessageBox.warning(self, "Ошибка", msg)
+            return
+        QMessageBox.information(self, "Готово", msg)
+        self._load_user_header()
 
     def _on_change_avatar(self):
         path, _ = QFileDialog.getOpenFileName(

@@ -3,12 +3,11 @@ from PyQt5.QtWidgets import (
     QScrollArea, QFrame, QGridLayout, QMessageBox, QStyle
 )
 from PyQt5.QtCore import Qt, pyqtSignal, QSize
-from PyQt5.QtGui import QPixmap, QIcon
-import os
+from PyQt5.QtGui import QPixmap
 
-from config import PRODUCTS_IMG_DIR
 from controllers.compare_controller import CompareController
 from controllers.product_controller import ProductController
+from utils.image_utils import resolve_product_image
 
 
 class CompareWindow(QWidget):
@@ -160,18 +159,13 @@ class CompareWindow(QWidget):
         images = product.get("images", [])
         if not images:
             return None
-        filename = images[0]
-        candidates = [
-            filename,
-            os.path.join(PRODUCTS_IMG_DIR, filename),
-            os.path.join(PRODUCTS_IMG_DIR, os.path.basename(filename)),
-        ]
-        for path in candidates:
-            if os.path.exists(path):
-                pix = QPixmap(path)
-                if not pix.isNull():
-                    return pix.scaled(200, 120, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        return None
+        path = resolve_product_image(images[0])
+        if not path:
+            return None
+        pix = QPixmap(path)
+        if pix.isNull():
+            return None
+        return pix.scaled(200, 120, Qt.KeepAspectRatio, Qt.SmoothTransformation)
 
     def _on_remove(self, product_id):
         CompareController.remove(product_id)
